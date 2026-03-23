@@ -1,0 +1,162 @@
+{
+  "skill_name": "arch-builder",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I have an arch.md in my project directory. Please build the project from it.",
+      "expected_output": "Generated src/ with module implementations following the architecture. Generated test/ with unit tests, integration tests (DT), and SDV tests. Code uses dependency injection, interfaces, and follows SOLID principles. A README.md and build file (pyproject.toml) are also generated.",
+      "files": [
+        {
+          "path": "arch.md",
+          "content": "# UserService API\n\n## Overview\nA minimal REST API for user registration and authentication.\n\n## Tech Stack\n- Language: Python 3.11\n- Framework: FastAPI\n\n## Architecture\nClean Architecture with three layers: API, Application (services), Domain (models + interfaces). The infrastructure layer holds the repository implementations.\n\n## Modules\n\n### UserService\n- **Responsibility**: Orchestrates user registration and login business logic.\n- **Public Interface**:\n  - `register(email: str, password: str) -> User`\n  - `login(email: str, password: str) -> AuthToken`\n- **Dependencies**: [UserRepository, PasswordHasher, TokenIssuer]\n\n### UserRepository\n- **Responsibility**: Persists and retrieves User entities from the database.\n- **Public Interface**:\n  - `save(user: User) -> User`\n  - `find_by_email(email: str) -> User | None`\n  - `find_by_id(user_id: str) -> User | None`\n- **Dependencies**: []\n\n### PasswordHasher\n- **Responsibility**: Hash and verify passwords.\n- **Public Interface**:\n  - `hash(password: str) -> str`\n  - `verify(password: str, hashed: str) -> bool`\n- **Dependencies**: []\n\n### TokenIssuer\n- **Responsibility**: Issue and validate JWT tokens.\n- **Public Interface**:\n  - `issue(user_id: str) -> AuthToken`\n  - `verify(token: str) -> str`\n- **Dependencies**: []\n\n## Data Models\n\n### User\n| Field | Type | Required | Description |\n|---|---|---|---|\n| id | UUID | Yes | Primary key |\n| email | str | Yes | Unique email |\n| password_hash | str | Yes | Bcrypt hash |\n| created_at | datetime | Yes | Creation timestamp |\n\n### AuthToken\n| Field | Type | Required | Description |\n|---|---|---|---|\n| access_token | str | Yes | JWT string |\n| expires_in | int | Yes | TTL in seconds |\n\n## Non-Functional Requirements\n- **Performance**: Login < 50ms p95 under 500 req/s\n- **Security**: Passwords must never be stored in plaintext; JWT secrets from env\n- **Scalability**: Stateless services; horizontally scalable\n- **Maintainability**: >80% test coverage; all public APIs documented\n"
+        }
+      ],
+      "assertions": [
+        {
+          "id": "src-modules-exist",
+          "description": "src/ contains Python files for each module (UserService, UserRepository, PasswordHasher, TokenIssuer)",
+          "check": "file_exists",
+          "pattern": "src/**/*.py"
+        },
+        {
+          "id": "interfaces-defined",
+          "description": "Code defines abstract classes or Protocols for repository and services (dependency inversion)",
+          "check": "content_contains",
+          "pattern": "ABC|Protocol",
+          "files": ["src/**/*.py"]
+        },
+        {
+          "id": "constructor-injection",
+          "description": "UserService receives dependencies via __init__, not created internally",
+          "check": "content_contains",
+          "pattern": "def __init__.*repo",
+          "files": ["src/**/user_service.py"]
+        },
+        {
+          "id": "unit-tests-exist",
+          "description": "test/unit/ has test files for each module",
+          "check": "file_exists",
+          "pattern": "test/unit/test_*.py"
+        },
+        {
+          "id": "integration-tests-exist",
+          "description": "test/integration/ has tests verifying module interactions",
+          "check": "file_exists",
+          "pattern": "test/integration/test_*.py"
+        },
+        {
+          "id": "sdv-tests-exist",
+          "description": "test/sdv/ has system verification tests",
+          "check": "file_exists",
+          "pattern": "test/sdv/test_*.py"
+        },
+        {
+          "id": "custom-exceptions",
+          "description": "Custom domain exceptions (e.g., DuplicateEmailError) are defined",
+          "check": "content_contains",
+          "pattern": "Error.*Exception|Exception.*Error",
+          "files": ["src/**/*.py"]
+        },
+        {
+          "id": "readme-exists",
+          "description": "README.md generated with project overview and test instructions",
+          "check": "file_exists",
+          "pattern": "README.md"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Please use arch.md to generate the full project code and tests.",
+      "expected_output": "Generated TypeScript project in src/ with proper interfaces, dependency injection, and barrel exports. test/unit/ uses Jest/Vitest mocks. test/integration/ tests real module interactions. test/sdv/ verifies reliability and throughput requirements. package.json and tsconfig.json are generated.",
+      "files": [
+        {
+          "path": "arch.md",
+          "content": "# EventPipeline Service\n\n## Overview\nA TypeScript service that ingests events from a queue, processes them through a pipeline, and persists results.\n\n## Tech Stack\n- Language: TypeScript 5\n- Runtime: Node.js 20\n- Testing: Vitest\n\n## Architecture\nPipeline architecture: Ingestion → Processing → Storage. Each stage is independent and communicates through typed events. Uses Strategy pattern for processors.\n\n## Modules\n\n### EventIngester\n- **Responsibility**: Pulls raw events from an external queue and normalizes them.\n- **Public Interface**:\n  - `ingest(): Promise<RawEvent[]>`\n  - `acknowledge(eventId: string): Promise<void>`\n- **Dependencies**: [QueueClient]\n\n### EventProcessor\n- **Responsibility**: Applies registered processing strategies to a normalized event.\n- **Public Interface**:\n  - `process(event: NormalizedEvent): Promise<ProcessedEvent>`\n  - `registerStrategy(type: string, strategy: ProcessingStrategy): void`\n- **Dependencies**: []\n\n### EventStore\n- **Responsibility**: Persists processed events for querying.\n- **Public Interface**:\n  - `save(event: ProcessedEvent): Promise<void>`\n  - `findByType(type: string, limit: number): Promise<ProcessedEvent[]>`\n- **Dependencies**: []\n\n### PipelineOrchestrator\n- **Responsibility**: Coordinates the full ingest → process → store pipeline.\n- **Public Interface**:\n  - `run(): Promise<PipelineResult>`\n- **Dependencies**: [EventIngester, EventProcessor, EventStore]\n\n## Data Models\n\n### RawEvent\n| Field | Type | Required | Description |\n|---|---|---|---|\n| id | string | Yes | Unique event ID |\n| type | string | Yes | Event category |\n| payload | unknown | Yes | Raw payload |\n| timestamp | Date | Yes | Arrival time |\n\n### NormalizedEvent\n| Field | Type | Required | Description |\n|---|---|---|---|\n| id | string | Yes | Same as RawEvent.id |\n| type | string | Yes | Normalized event type |\n| data | Record<string, unknown> | Yes | Typed payload |\n\n### ProcessedEvent\n| Field | Type | Required | Description |\n|---|---|---|---|\n| id | string | Yes | Event ID |\n| type | string | Yes | Event type |\n| result | unknown | Yes | Processing result |\n| processedAt | Date | Yes | Processing time |\n\n### PipelineResult\n| Field | Type | Required | Description |\n|---|---|---|---|\n| processed | number | Yes | Count of processed events |\n| failed | number | Yes | Count of failures |\n| durationMs | number | Yes | Total pipeline duration |\n\n## Non-Functional Requirements\n- **Throughput**: Process 1000 events/second\n- **Reliability**: Failed events must not be lost; retry or dead-letter queue\n- **Extensibility**: New event types must be addable without modifying PipelineOrchestrator\n- **Observability**: Each stage must emit timing metrics\n"
+        }
+      ],
+      "assertions": [
+        {
+          "id": "ts-interfaces-defined",
+          "description": "TypeScript interfaces defined for each module (EventIngester, EventProcessor, etc.)",
+          "check": "content_contains",
+          "pattern": "export interface",
+          "files": ["src/**/*.ts"]
+        },
+        {
+          "id": "strategy-pattern",
+          "description": "Strategy pattern implemented for ProcessingStrategy",
+          "check": "content_contains",
+          "pattern": "ProcessingStrategy|strategy",
+          "files": ["src/**/*.ts"]
+        },
+        {
+          "id": "all-test-levels",
+          "description": "All three test directories created with test files",
+          "check": "file_exists",
+          "pattern": "test/{unit,integration,sdv}/*.test.ts"
+        },
+        {
+          "id": "vitest-mocks",
+          "description": "Unit tests use vi.fn() or vi.mock() for dependencies",
+          "check": "content_contains",
+          "pattern": "vi\\.fn|vi\\.mock|jest\\.fn",
+          "files": ["test/unit/**/*.ts"]
+        },
+        {
+          "id": "sdv-throughput-test",
+          "description": "SDV test verifies the 1000 events/second throughput requirement",
+          "check": "content_contains",
+          "pattern": "throughput|1000|events.*second|performance",
+          "files": ["test/sdv/**/*.ts"]
+        },
+        {
+          "id": "package-json-exists",
+          "description": "package.json generated with scripts for build and test",
+          "check": "file_exists",
+          "pattern": "package.json"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I don't have an arch.md yet. Can you help me create one and then build the project? The project is a simple task management CLI tool in Python that lets users add, list, complete, and delete tasks. Tasks should be persisted to a JSON file.",
+      "expected_output": "The skill creates an arch.md first (explaining the format and asking/confirming module design), then generates the full project. Modules should include a TaskRepository (JSON persistence), TaskService (business logic), and CLI entry point. Tests cover all levels.",
+      "files": [],
+      "assertions": [
+        {
+          "id": "arch-md-created",
+          "description": "arch.md is created with properly structured modules section",
+          "check": "file_exists",
+          "pattern": "arch.md"
+        },
+        {
+          "id": "src-generated",
+          "description": "src/ directory is generated",
+          "check": "file_exists",
+          "pattern": "src/**/*.py"
+        },
+        {
+          "id": "test-directories-created",
+          "description": "All three test directories are created",
+          "check": "file_exists",
+          "pattern": "test/unit/*.py"
+        },
+        {
+          "id": "json-persistence",
+          "description": "JSON file persistence is implemented in repository",
+          "check": "content_contains",
+          "pattern": "json\\.load|json\\.dump|json\\.loads|json\\.dumps",
+          "files": ["src/**/*.py"]
+        },
+        {
+          "id": "cli-entry-point",
+          "description": "CLI entry point exists (argparse, typer, click, or __main__)",
+          "check": "content_contains",
+          "pattern": "argparse|typer|click|__main__",
+          "files": ["src/**/*.py"]
+        }
+      ]
+    }
+  ]
+}
